@@ -100,17 +100,25 @@ Build a working Express server with MVC architecture that powers the provided fr
 
 The frontend expects the following API endpoints to exist on your server:
 
-| Method   | Endpoint         | Request Body                                   | Description                         | Success Status |
-| -------- | ---------------- | ---------------------------------------------- | ----------------------------------- | -------------- |
-| `POST`   | `/api/tasks`     | `{ "title": "..." }`                           | Create a new task                   | `201`          |
-| `GET`    | `/api/tasks`     | —                                              | Get all tasks                       | `200`          |
-| `GET`    | `/api/tasks/:id` | —                                              | Get a single task by ID             | `200`          |
-| `PATCH`  | `/api/tasks/:id` | `{ "title": "...", "completed": true\|false }` | Update a task's title and/or status | `200`          |
-| `DELETE` | `/api/tasks/:id` | —                                              | Delete a task                       | `200`          |
+| Method   | Endpoint         | Request Body                                   | Description                         | Success Response  |
+| -------- | ---------------- | ---------------------------------------------- | ----------------------------------- | ----------------- |
+| `POST`   | `/api/tasks`     | `{ "title": "..." }`                           | Create a new task                   | The created task  |
+| `GET`    | `/api/tasks`     | —                                              | Get all tasks                       | An array of tasks |
+| `GET`    | `/api/tasks/:id` | —                                              | Get a single task by ID             | The matching task |
+| `PATCH`  | `/api/tasks/:id` | `{ "title": "...", "completed": true\|false }` | Update a task's title and/or status | The updated task  |
+| `DELETE` | `/api/tasks/:id` | —                                              | Delete a task                       | The deleted task  |
+
+Every response — success or failure — must be sent with the status code that correctly
+describes the outcome. Part of your job is deciding which code that is (see
+[Concepts Covered](#concepts-covered) for the codes in play).
 
 **Error responses:**
-- Return `404` with `{ "message": "..." }` when a task is not found
-- Return `400` with `{ "message": "..." }` when `title` is missing on a `POST` request, or when neither `title` nor `completed` is provided on a `PATCH` request
+
+These requests are invalid and must be rejected with an error status code and a body shaped
+like `{ "message": "..." }` instead of a task:
+- A request for a task ID that doesn't exist (`GET`, `PATCH`, or `DELETE`)
+- A `POST` request with no `title` in the body
+- A `PATCH` request whose body contains neither `title` nor `completed`
 
 **Task shape:**
 
@@ -122,38 +130,34 @@ Each task has three fields:
 
 ### Step 1: Set Up the Express App
 
-In `server/index.js`:
-1. Create a `logRoutes` middleware function that logs the method and URL of every request (along with the current time) and calls `next()`
-2. Register middleware in this order: `logRoutes`, `express.json()`, `express.static()`
-3. The `express.static()` middleware should serve static assets from the `frontend/` folder
-4. The server should listen on port `8080`
+In `server/index.js`, get a working Express app running on port `8080` that:
+1. Logs the method and URL of every incoming request (along with the current time) to the terminal, using a custom `logRoutes` middleware — and still goes on to handle the request
+2. Can read JSON request bodies
+3. Serves the provided `frontend/` folder, so visiting `http://localhost:8080` in the browser loads the app
+
+Middleware must be in place before any request reaches a route.
 
 ### Step 2: Build the Model
 
-In `server/models/taskModel.js`:
-1. Create an in-memory array with 2-3 starter tasks (each with an `id`, `title`, and `completed: false`). Use the `getId()` helper to assign each task's `id`.
-2. Implement all 5 methods: `create`, `list`, `find`, `update`, `destroy`
-3. `create(title)` should always set `completed` to `false` on the new task
-4. `update(id, updates)` should accept an object that may contain a `title` (string), a `completed` (boolean), or both — merge these onto the existing task
-5. Model methods should NOT use `req` or `res` — they only manage data
+In `server/models/taskModel.js`, complete the in-memory data model. When you're done:
+1. The module starts with 2-3 tasks already in its "database", each matching the task shape above. Use the `getId()` helper so every task gets a unique ID.
+2. All 5 methods work: `create`, `list`, `find`, `update`, `destroy`
+3. A newly created task is not completed
+4. `update` can change a task's title, its completed status, or both at once, leaving any field it wasn't given untouched
+5. Callers can read and change tasks only through these 5 methods — the array itself stays private to the module
+6. The model knows nothing about HTTP: no `req`, no `res`, no status codes
 
 ### Step 3: Build the Controllers
 
-In `server/controllers/taskControllers.js`:
-1. Import the task model methods
-2. Implement all 5 controller functions: `createTask`, `listTasks`, `getTask`, `updateTask`, `deleteTask`
-3. Each controller should parse inputs from `req`, call the appropriate model method, and send the response with the correct status code
-4. Handle error cases:
-   - Return `400` for a missing `title` on create
-   - Return `400` for a `PATCH` body that contains neither `title` nor `completed`
-   - Return `404` for a task that is not found
+In `server/controllers/taskControllers.js`, complete all 5 controller functions: `createTask`, `listTasks`, `getTask`, `updateTask`, `deleteTask`. Each one is responsible for the HTTP layer only:
+1. Pull whatever data it needs out of the request
+2. Ask the model to do the work — controllers should never touch the tasks array themselves
+3. Send back the response described in the API Reference above, with a status code that matches the outcome
+4. Reject the invalid requests listed under **Error responses** with a `message` instead of a task
 
 ### Step 4: Define REST Endpoints
 
-In `server/index.js`:
-1. Import the controllers
-2. Define all 5 RESTful routes (see the API Reference table above)
-3. Routes should be defined after middleware registration
+In `server/index.js`, wire the controllers up to the 5 endpoints in the API Reference table so that the frontend works end to end. Your routes should follow REST conventions, and requests should still pass through your middleware first.
 
 ## Testing with Curl
 
@@ -161,9 +165,9 @@ After your server is working, use `curl` to test each endpoint.
 
 You must demonstrate:
 1. A `GET` retrieving all tasks
-2. A `GET` with a valid ID showing a 200 response
-3. A `GET` with an invalid ID showing a 404 response
-4. A successful `POST` creating a new task (showing 201 status)
+2. A `GET` with a valid ID returning that task, and its status code
+3. A `GET` with an invalid ID returning an error, and its status code
+4. A `POST` creating a new task, and its status code
 5. A `PATCH` updating a task's title
 6. A `PATCH` marking a task as completed (`"completed": true`)
 7. A `DELETE` removing a task
@@ -207,28 +211,28 @@ curl http://localhost:8080/api/tasks -i
 - [ ] Middleware is registered before routes
 - [ ] Server starts without errors
 
-**Model (8 pts)**
-- [ ] In-memory array is private to the module (not exported directly)
-- [ ] `create()` returns a new task with a unique `id` and `completed: false`
+**Model (10 pts)**
+- [ ] The tasks array is private to the module (don't export it)
+- [ ] The module starts with 2-3 starter tasks matching the task shape
+- [ ] `create()` adds a new, not-yet-completed task and returns it
+- [ ] Every task ends up with a unique `id`
 - [ ] `list()` returns a copy of all tasks
-- [ ] `find()` returns a single task by ID or `undefined`
-- [ ] `update()` merges provided fields (`title`, `completed`) onto the existing task and returns the updated task, or returns `null` if not found
-- [ ] `destroy()` removes and returns the task, or returns `null` if not found
-- [ ] IDs are unique and auto-incrementing
+- [ ] `find()` returns the task with the given ID when it exists
+- [ ] `update()` can change `title`, `completed`, or both, leaves other fields alone, and returns the updated task
+- [ ] `destroy()` removes the task from the "database" and returns it
+- [ ] `find()`, `update()` and `destroy()` return `null` to the caller when no such task exists
 - [ ] Model methods do not use `req` or `res` (proper separation of concerns)
 
-**Controllers (12 pts)**
+**Controllers (10 pts)**
 - [ ] Controllers import and use the model (no direct array manipulation)
-- [ ] `createTask` reads `title` from `req.body`, returns `201` with the new task
-- [ ] `createTask` returns `400` if `title` is missing
+- [ ] `createTask` creates a task from the request body and responds with it
 - [ ] `listTasks` sends the full list of tasks
-- [ ] `getTask` parses `req.params.id` (converting to Number), returns `404` with message if not found
-- [ ] `updateTask` parses params and body; accepts `title`, `completed`, or both
-- [ ] `updateTask` returns `400` if neither `title` nor `completed` is present in the body
-- [ ] `updateTask` returns `404` if the task is not found
-- [ ] `deleteTask` parses `req.params.id`, returns `404` if not found
-- [ ] All controllers send appropriate status codes
-- [ ] Controllers are exported and imported properly
+- [ ] `getTask` responds with the task matching the ID in the URL
+- [ ] `updateTask` applies a `title`, a `completed`, or both, and responds with the updated task
+- [ ] `deleteTask` removes the task matching the ID in the URL and responds with it
+- [ ] `getTask`, `updateTask`, and `deleteTask` each respond with an error object in the shape of `{ message }` when the task doesn't exist
+- [ ] `createTask` rejects a request with no `title`, responding with an error object in the shape of `{ message }`
+- [ ] `updateTask` rejects a body containing neither `title` nor `completed`, responding with an error object in the shape of `{ message }`
 - [ ] No model logic lives in controllers (separation of concerns)
 
 **REST Endpoints (4 pts)**
