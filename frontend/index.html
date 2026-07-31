@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Manager</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header>
+    <h1>Task Manager</h1>
+  </header>
+
+  <main>
+    <section>
+      <h2>Add a Task</h2>
+      <form id="task-form">
+        <div>
+          <label for="title">Title</label>
+          <input type="text" id="title" name="title" placeholder="Enter task title" required>
+        </div>
+        <button type="submit">Add Task</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>All Tasks (<span id="task-count">0</span>)</h2>
+      <p id="error-message"></p>
+      <ul id="tasks-list"></ul>
+    </section>
+
+    <section id="task-details" class="hidden">
+      <h2>Task Details</h2>
+      <p>ID: <span id="detail-id"></span></p>
+      <p>Title: <span id="detail-title"></span></p>
+      <p>Status: <span id="detail-status"></span></p>
+
+      <h3>Update Task</h3>
+      <form id="update-form">
+        <div>
+          <label for="new-title">New Title</label>
+          <input type="text" id="new-title" name="newTitle" placeholder="Enter new title">
+        </div>
+        <div class="checkbox-row">
+          <label for="completed">Completed</label>
+          <input type="checkbox" id="completed" name="completed">
+        </div>
+        <button type="submit">Update</button>
+      </form>
+      <button id="delete-btn" class="delete-btn">Delete This Task</button>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
