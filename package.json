@@ -1,6 +1,7 @@
 {
   "name": "swe-checkpoint-5-servers-v2",
   "version": "1.0.0",
+  "type": "module",
   "description": "Mod 5 Checkpoint v2: Build a Server",
   "main": "server/index.js",
   "scripts": {
